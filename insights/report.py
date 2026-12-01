@@ -58,6 +58,10 @@ def main():
         o += [f"## {label}", ""]
         for i, it in enumerate(items, 1):
             tags = ", ".join(f"{k}: {it[k]}" for k in ("kind", "type", "count", "impact", "effort", "blocked_on", "by") if it.get(k))
+            past = "; ".join(f"{e['event']} {day(e['t'])}" + (f" ({e['pr']})" if e.get("pr") else "") for e in it.get("history") or [] if e["event"] != "picked-up")
+            picked = [e for e in it.get("history") or [] if e["event"] == "picked-up"]
+            past += f"; picked up {day(picked[0]['t'])}" + (f" ({len(picked)} sessions)" if len(picked) > 1 else "") if picked else ""
+            tags = "; ".join(x for x in (tags, past) if x)
             o.append(f"### {i}. {it['title']}")
             o.append(f"*{tags}*" if tags else "")
             for k, lab in (("instead", "**Rather than:** "), ("consider", "**Consider:** "), ("body", ""), ("exists", "**Exists:** "), ("why", "**Why:** "), ("missing", "**Missing:** "), ("fix", "**Fix:** "),

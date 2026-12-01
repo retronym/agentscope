@@ -118,6 +118,32 @@ q, .q { font-family: var(--font-prose); font-style: italic; color: var(--ink-2);
 .card .fu .how { color: var(--muted); font-size: 11.5px; }
 .card.picked { border-color: color-mix(in srgb, var(--good) 55%, var(--border)); }
 #since .sess { padding: 6px 0; }
+.card .hist { font-size: 11.5px; color: var(--muted); margin: 2px 0 6px; }
+.card .hist a { color: var(--muted); }
+.card .hist b { color: var(--ink-2); font-weight: 600; }
+.card.settled { opacity: .62; }
+.card.settled:hover, .card.settled:target { opacity: 1; }
+.card:target { outline: 2px solid var(--accent); outline-offset: 1px; }
+.card { scroll-margin-top: 70px; }
+.card .wk { display: flex; align-items: flex-end; gap: 8px; margin: 6px 0 2px; font-size: 11.5px; color: var(--muted); }
+.card .wk svg { flex: none; }
+details.arch { margin-top: 10px; }
+details.arch summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
+#history .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px 32px; }
+#history h4 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 4px; font-weight: 600; }
+#history h4:first-child { margin-top: 0; }
+#history .evl { margin: 0; padding: 0; list-style: none; columns: 2 340px; column-gap: 28px; }
+#history .evl li { margin: 3px 0; break-inside: avoid; color: var(--ink-2); }
+#history .evl .d { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; margin-right: 6px; }
+#history .evl .s { color: var(--muted); font-size: 11.5px; }
+#history select { font: inherit; padding: 2px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--ink); }
+#history .chart { margin: 0 0 12px; }
+#history .chart .l { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
+#history .chart .l b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+#history .chart svg { display: block; width: 100%; height: 44px; }
+#history details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+@media (max-width: 860px) { #history .panel { grid-template-columns: minmax(0, 1fr); } }
+#week .head .nav { display: flex; gap: 4px; align-items: center; color: var(--muted); font-size: 12px; }
 #since details { margin-top: 10px; }
 #since summary { cursor: pointer; color: var(--muted); }
 #week .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px 32px; }
@@ -200,6 +226,8 @@ mark { background: color-mix(in srgb, var(--warning) 35%, transparent); color: i
 
   <div id="since"></div>
 
+  <div id="history"></div>
+
   <h2 id="timeline">Timeline × mindmap</h2>
   <p class="sub">Time runs left to right. Each theme fans out into its threads of work; a ribbon is one thread, as thick as the hours it took that day. Dashed curves are threads that grew out of another. Diamonds are PRs. Click a ribbon for its sessions, ideas and loose ends; click a theme to fold it.</p>
   <div class="chips" id="statusChips"></div>
@@ -263,7 +291,7 @@ async function boot() {
   D.themesAll.forEach((th, i) => themeColor[th.id] = `var(--c${th.id === 'other' ? 9 : i % 9})`);
   if (D.themesAll.find(t => t.id === 'other')) folded.add('other');
   $('#narrative').textContent = D.narrative || '';
-  tiles(); nav(); chips(); drawTimeline(); week(); hunt(); perfTeaser(); since(); sections(); hygiene(); infra();
+  tiles(); nav(); chips(); drawTimeline(); week(); hunt(); perfTeaser(); since(); whatChanged(); sections(); hygiene(); infra();
   $('#q').addEventListener('input', e => { query = e.target.value.trim(); drawTimeline(); week(); since(); sections(); });
   document.addEventListener('keydown', e => {
     if (e.key === '/' && document.activeElement !== $('#q')) { e.preventDefault(); $('#q').focus(); }
@@ -278,7 +306,7 @@ function tiles() {
   $('#tiles').innerHTML = t.map(([v, l]) => `<div class="tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
 }
 function nav() {
-  $('#nav').innerHTML = (D.last_week && D.last_week.sessions ? `<a href="#last-week">Last week</a>` : '') + (D.bug_hunt && D.bug_hunt.title ? `<a href="#bug-hunt">Bug hunt</a>` : '') + (D.perf_process && D.perf_process.title ? `<a href="/insights/perf">Perf write-up ↗</a>` : '') + (D.since_analysis && D.since_analysis.items.length ? `<a href="#since-analysis">Since<span class="n">${D.since_analysis.items.length}</span></a>` : '') + `<a href="#timeline">Timeline</a>` + SECTIONS.map(([k, l]) => (D.sections[k] || []).length ? `<a href="#${k}">${l}<span class="n">${D.sections[k].length}</span></a>` : '').join('') + `<a href="#local-only">Local only</a><a href="#infra-map">Infra map</a>`;
+  $('#nav').innerHTML = (D.last_week && D.last_week.sessions ? `<a href="#last-week">Last week</a>` : '') + (D.bug_hunt && D.bug_hunt.title ? `<a href="#bug-hunt">Bug hunt</a>` : '') + (D.perf_process && D.perf_process.title ? `<a href="/insights/perf">Perf write-up ↗</a>` : '') + (D.since_analysis && D.since_analysis.items.length ? `<a href="#since-analysis">Since<span class="n">${D.since_analysis.items.length}</span></a>` : '') + (D.history && D.history.log.length ? `<a href="#what-changed">History</a>` : '') + `<a href="#timeline">Timeline</a>` + SECTIONS.map(([k, l]) => (D.sections[k] || []).length ? `<a href="#${k}">${l}<span class="n">${D.sections[k].length}</span></a>` : '').join('') + `<a href="#local-only">Local only</a><a href="#infra-map">Infra map</a>`;
 }
 function chips() {
   const counts = {}; D.threads.forEach(t => counts[t.status || ''] = (counts[t.status || ''] || 0) + 1);
@@ -443,16 +471,22 @@ function weekRange(w) {
   const a = new Date(w.start * 1000), b = new Date(w.end * 1000), m = d => d.toLocaleDateString('en-AU', { month: 'short' });
   return m(a) === m(b) ? `${a.getDate()}–${b.getDate()} ${m(b)}` : `${fmtDay(w.start)} – ${fmtDay(w.end)}`;
 }
-function weekMarkdown() {
-  const w = D.last_week, wr = w.written || {}, link = k => prByKey[k] ? `[${k}](${prByKey[k].url})` : k;
+function weekMarkdown(w) {
+  const wr = w.written || {}, link = k => prByKey[k] ? `[${k}](${prByKey[k].url})` : k;
   let md = `**${weekRange(w)}**: ${w.sessions} sessions, ${hrs(w.active_min)} of agent time, ${w.merged_upstream.length} PRs merged upstream, ${w.opened_upstream.length} opened upstream.\n`;
   if (wr.headline) md += `\n${wr.headline}\n`;
   for (const g of wr.groups || []) md += `\n**${g.title}**\n` + g.items.map(it => `- **${it.title}.** ${it.text}${(it.prs || []).length ? ' ' + it.prs.map(link).join(', ') : ''}`).join('\n') + '\n';
   if (!(wr.groups || []).length) md += `\n**Merged upstream**\n` + w.merged_upstream.map(k => `- ${link(k)} ${prByKey[k] ? prByKey[k].title : ''}`).join('\n') + '\n';
   return md;
 }
+let weekIdx = null;
 function week() {
-  const w = D.last_week; if (!w || !w.sessions) { $('#week').innerHTML = ''; return; }
+  const L = D.last_week; if (!L || !L.sessions) { $('#week').innerHTML = ''; return; }
+  // earlier editions of the written summary, each with its own week's figures; the current week is last
+  const eds = L.editions || [], last = eds[eds.length - 1];
+  const weeks = last && (last.written || {}).to === (L.written || {}).to && Math.abs(last.end - L.end) < DAY ? eds : [...eds, L];
+  if (weekIdx == null || weekIdx >= weeks.length) weekIdx = weeks.length - 1;
+  const w = weeks[weekIdx], isNow = weekIdx === weeks.length - 1;
   const wr = w.written || {}, top = w.threads.filter(t => threadById[t.id]).slice(0, 10), max = top.length ? top[0].min : 1;
   const stale = wr.to && Date.parse(wr.to + 'T23:59:59') / 1000 < w.end - DAY;
   const pr = k => prByKey[k] ? `<a href="${esc(prByKey[k].url)}" target="_blank" title="${esc(prByKey[k].title)}">${esc(k)}</a>` : esc(k);
@@ -460,13 +494,14 @@ function week() {
     `<li><b>${hl(it.title)}.</b> ${hl(it.text)} <span class="refs">${(it.prs || []).map(pr).join(' ')}</span>` +
     (it.threads || []).filter(t => threadById[t]).map(t => `<span class="tag thread" onclick="openThread('${esc(t)}')">⤷ ${esc(threadById[t].title.slice(0, 36))}</span>`).join(' ') + `</li>`).join('') + `</ul>`).join('');
   const merged = `<h4>Merged upstream (${w.merged_upstream.length})</h4>` + w.merged_upstream.map(k => `<a class="prl" href="${esc(prByKey[k].url)}" target="_blank"><span class="k">${esc(k)}</span> ${hl(prByKey[k].title)}</a>`).join('');
-  $('#week').innerHTML = `<div class="head"><h2 id="last-week">During the last week</h2><button id="weekCopy" title="The summary as Markdown, to paste into a standup thread">Copy as Markdown</button></div>
+  $('#week').innerHTML = `<div class="head"><h2 id="last-week">${isNow ? 'During the last week' : 'The week to ' + fmtDay(w.end)}</h2>${weeks.length > 1 ? `<span class="nav"><button id="weekPrev" ${weekIdx ? '' : 'disabled'} title="The summary before this one">‹</button>${weekIdx + 1} of ${weeks.length}<button id="weekNext" ${isNow ? 'disabled' : ''} title="The summary after this one">›</button></span>` : ''}<button id="weekCopy" title="The summary as Markdown, to paste into a standup thread">Copy as Markdown</button></div>
     <p class="sub">${weekRange(w)} · ${w.sessions} sessions · ${hrs(w.active_min)} of agent time across ${w.threads.length} threads · ${w.merged_upstream.length} PRs merged upstream, ${w.opened_upstream.length} opened upstream, ${w.opened.length - w.opened_upstream.length} on forks.` +
     (stale ? ` <span class="stale">The written summary is of the week to ${esc(wr.to)}; the numbers are current.</span>` : '') + `</p>
     <div class="panel">${wr.headline ? `<p class="lead">${hl(wr.headline)}</p>` : ''}<div>${groups || merged}</div>
     <div><h4>Where the time went</h4>${top.map(t => { const th = threadById[t.id]; return `<div class="bar" onclick="openThread('${esc(t.id)}')" title="${t.sessions.length} session${t.sessions.length > 1 ? 's' : ''}"><span>${hl(th.title)}</span><span class="h">${hrs(t.min)}</span><i style="width:${Math.max(2, 100 * t.min / max)}%;background:${themeColor[th.theme]}"></i></div>`; }).join('')}
     ${groups ? merged : ''}</div></div>`;
-  $('#weekCopy').onclick = async e => { await navigator.clipboard.writeText(weekMarkdown()); e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy as Markdown', 1500); };
+  $('#weekCopy').onclick = async e => { await navigator.clipboard.writeText(weekMarkdown(w)); e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy as Markdown', 1500); };
+  if ($('#weekPrev')) { $('#weekPrev').onclick = () => { weekIdx--; week(); }; $('#weekNext').onclick = () => { weekIdx++; week(); }; }
 }
 /* A coordinated review written up on its own: what it found, how it ran, and what the findings say taken together. */
 function hunt() {
@@ -480,7 +515,7 @@ function hunt() {
     (B.thread && threadById[B.thread] ? ` · <span class="tag thread" onclick="openThread('${esc(B.thread)}')">⤷ thread</span>` : '') + `</p>
     <div class="panel"><p class="lead">${md(B.lead || '')}</p>
     <div class="figs">${(B.tiles || []).map(t => `<div class="fig"><b>${esc(t.n)}</b><span>${esc(t.label)}</span><small>${md(t.note || '')}</small></div>`).join('')}</div>
-    <div>${(B.waves || []).length ? `<h4>Waves</h4><table class="waves">${B.waves.map(w => `<tr><td><b>${esc(w.name)}</b><br><span>${esc(w.when)}</span></td><td class="n">${esc(w.findings)}<br><span>findings</span></td><td>${md(w.focus)}${w.note ? ` <span>${md(w.note)}</span>` : ''}</td></tr>`).join('')}</table>` : ''}<h4>How it ran</h4><ol>${(B.how || []).map(h => `<li><b>${hl(h.title)}.</b> ${md(h.text)}</li>`).join('')}</ol>
+    <div>${(B.waves || []).length ? `<h4>Waves</h4><table class="waves">${B.waves.map(w => `<tr><td><b>${esc(w.name)}</b><br><span>${esc(w.when)}</span></td><td class="n">${esc(w.findings)}<br><span>findings</span></td><td>${md(w.focus)}${w.note ? ` <span>${md(w.note)}</span>` : ''}</td></tr>`).join('')}</table>` : ''}${((D.history || {}).editions || {}).bug_hunt && D.history.editions.bug_hunt.length > 1 ? D.history.editions.bug_hunt.slice(0, -1).map(e => `<details style="margin:4px 0 10px"><summary style="cursor:pointer;color:var(--muted)">As written on ${fmtDay(Date.parse(e.day) / 1000)}: ${esc(e.title || '')}</summary><p style="margin:6px 0;color:var(--ink-2);max-width:820px">${md(e.lead || '')}</p><p class="sub" style="margin:0">${(e.tiles || []).filter(t => !/^__/.test(t.n)).map(t => `<b>${esc(t.n)}</b> ${esc(t.label)}`).join(' · ')}</p></details>`).join('') : ''}<h4>How it ran</h4><ol>${(B.how || []).map(h => `<li><b>${hl(h.title)}.</b> ${md(h.text)}</li>`).join('')}</ol>
       <h4>A few of the findings</h4><ul>${(B.examples || []).map(e => `<li>${md(e.text)} <span class="refs">${(e.prs || []).map(pr).join(' ')}</span></li>`).join('')}</ul></div>
     <div><h4>Findings by kind</h4>${(B.kinds || []).map(([l, n]) => `<div class="bar"><span>${esc(l)}</span><span class="h">${n}</span><i style="width:${Math.max(2, 100 * n / max)}%"></i></div>`).join('')}
       <h4>Where to look</h4>${(B.links || []).map(l => `<a class="prl" href="${esc(l.url)}" target="_blank">${esc(l.label)} ↗</a>`).join('')}${(st.upstream || []).length ? `<details${st.upstream.length <= 6 ? ' open' : ''}><summary style="cursor:pointer;margin-top:8px">${st.upstream.length} upstream pull requests</summary>${st.upstream.map(k => `<a class="prl" href="${esc(prByKey[k].url)}" target="_blank"><span class="k">${esc(k)} ${prByKey[k].state === 'MERGED' ? '✓' : ''}</span> ${hl(prByKey[k].title)}</a>`).join('')}</details>` : ''}
@@ -491,6 +526,57 @@ function hunt() {
 function perfTeaser() {
   const P = D.perf_process; if (!P || !P.title) return;
   $('#perf').innerHTML = `<h2 id="perf-process">${esc(P.title)}</h2><p class="sub" style="max-width:900px">${esc(P.lead || '')} <a href="/insights/perf"><b>Read the write-up →</b></a></p>`;
+}
+/* What the ledger knows of an item: when it was first seen in a session, raised in an analysis, and what has happened to it since. */
+const STATE = { 'picked-up': ['picked up', 'ok'], landed: ['landed', 'ok'], filled: ['filled', 'ok'], resolved: ['resolved', 'ok'], dropped: ['dropped', ''] }, SETTLED = new Set(['landed', 'resolved', 'dropped']);
+const EVENT = { raised: 'Raised', 'picked-up': 'Picked up', 'pr-merged': 'A PR it names merged', 'pr-closed': 'A PR it names closed', filled: 'Gaps filled', resolved: 'Resolved', reopened: 'Reopened', dropped: 'Dropped', revised: 'Reworded', evidence: 'More evidence', note: 'Notes' };
+function histLine(it) {
+  const h = it.history || [], parts = [], picked = h.filter(e => e.event === 'picked-up');
+  if (it.first_seen && it.raised && it.first_seen < it.raised - DAY) parts.push([it.first_seen, `first seen ${fmtDay(it.first_seen)}`]);
+  for (const e of h) {
+    if (e.event === 'picked-up') { if (e === picked[0]) parts.push([e.t, `<b>picked up</b> ${fmtDay(e.t)}${picked.length > 1 ? ` (${picked.length} sessions)` : ''}`]); continue; }
+    const pr = e.pr && prByKey[e.pr] ? `<a href="${esc(prByKey[e.pr].url)}" target="_blank">${esc(e.pr)}</a> ` : '';
+    const what = { raised: 'raised', revised: 'reworded', evidence: 'more evidence', 'pr-merged': pr + '<b>merged</b>', 'pr-closed': pr + 'closed', filled: '<b>filled</b>', dropped: 'dropped', resolved: '<b>resolved</b>', reopened: 'reopened', note: 'note' }[e.event] || e.event;
+    parts.push([e.t, `<span${e.note && e.event !== 'filled' ? ` title="${esc(e.note)}"` : ''}>${what} ${fmtDay(e.t)}</span>`]);
+  }
+  return parts.length ? `<div class="hist">${parts.sort((a, b) => a[0] - b[0]).map(p => p[1]).join(' · ')}</div>` : '';
+}
+/* Prompts a suggestion would have replaced, counted per week: adoption shows as the bars falling after it was raised. */
+function weekly(it) {
+  const w = it.weekly; if (!w || !w.some(x => x[1])) return '';
+  const max = Math.max(...w.map(x => x[1])), H = 26, raisedWk = it.raised ? w.findIndex(x => Date.parse(x[0]) / 1000 + 7 * DAY > it.raised) : -1;
+  return `<div class="wk"><svg width="${w.length * 9}" height="${H}" role="img" aria-label="prompts per week">${w.map(([d, n], i) =>
+    `<rect x="${i * 9}" y="${H - Math.max(1, n / max * H)}" width="7" height="${Math.max(1, n / max * H)}" fill="${i >= raisedWk && raisedWk >= 0 ? 'var(--accent)' : 'var(--muted)'}" opacity="${n ? .8 : .3}"><title>week of ${d}: ${n}</title></rect>`).join('')}</svg>
+    <span>prompts like these per week, ${w.reduce((a, x) => a + x[1], 0)} in all; coloured from the week this was raised</span></div>`;
+}
+let histSince = null;
+function whatChanged() {
+  const Hs = D.history; if (!Hs || !Hs.log.length) { $('#history').innerHTML = ''; return; }
+  const label = Object.fromEntries(SECTIONS.map(([k, l]) => [k, l])); label.gaps = 'Infra gaps';
+  // the days an analysis was written: a batch of items raised, or an edition of the week
+  const per = {}; Hs.log.forEach(e => { if (e.event === 'raised') per[e.day] = (per[e.day] || 0) + 1; });
+  const today = new Date(D.generated * 1000).toLocaleDateString('en-CA');
+  const marks = [...new Set([...Object.keys(per).filter(d => per[d] >= 5), ...((D.last_week || {}).editions || []).map(w => (w.written || {}).to)])].filter(d => d && d < today).sort();
+  if (!marks.length) marks.push(Hs.log[0].day);
+  if (histSince == null || !marks.includes(histSince)) histSince = marks[marks.length - 1];
+  const evs = Hs.log.filter(e => e.day > histSince), by = {};
+  evs.forEach(e => (by[e.event] = by[e.event] || []).push(e));
+  const row = e => { const s = e.sid && sessById[e.sid], pr = e.pr && prByKey[e.pr];
+    return `<li><span class="d">${fmtDay(e.t)}</span><a href="#item-${esc(e.id)}">${hl(e.title)}</a> <span class="s">${esc(label[e.section] || e.section)}${s ? ` · <a href="#" onclick="openThread('${esc(s.thread)}','${s.sid}');return false">${esc(s.title.slice(0, 44))}</a>` : ''}${pr ? ` · <a href="${esc(pr.url)}" target="_blank">${esc(e.pr)}</a>` : ''}${e.note && !s ? ` · ${hl(String(e.note).slice(0, 110))}` : ''}</span></li>`; };
+  const group = k => { const l = by[k]; if (!l) return ''; const head = l.slice(0, 14), rest = l.slice(14);
+    return `<h4>${EVENT[k] || k} (${l.length})</h4><ul class="evl">${head.map(row).join('')}</ul>${rest.length ? `<details><summary>${rest.length} more</summary><ul class="evl">${rest.map(row).join('')}</ul></details>` : ''}`; };
+  const S = Hs.series, i0 = Math.max(0, S.days.indexOf(histSince)), open = S.days.map((_, i) => Object.values(S.items).reduce((a, xs) => a + xs[i], 0));
+  const chart = (name, lines) => { const W = 300, Ht = 44, max = Math.max(1, ...lines.flatMap(l => l[0])), n = S.days.length;
+    const path = xs => xs.map((v, i) => `${i ? 'L' : 'M'}${(i / (n - 1) * W).toFixed(1)},${(Ht - 2 - v / max * (Ht - 6)).toFixed(1)}`).join('');
+    return `<div class="chart"><div class="l"><span>${name}</span><span>${lines.map(([xs, , l]) => `${l ? l + ' ' : ''}<b>${xs[n - 1].toLocaleString()}</b>${i0 ? ` <span title="since ${histSince}">(+${(xs[n - 1] - xs[i0]).toLocaleString()})</span>` : ''}`).join(' · ')}</span></div>
+      <svg viewBox="0 0 ${W} ${Ht}" preserveAspectRatio="none"><line x1="${i0 / (n - 1) * W}" x2="${i0 / (n - 1) * W}" y1="0" y2="${Ht}" stroke="var(--border)" stroke-dasharray="2 2"/>${lines.map(([xs, c]) => `<path d="${path(xs)}" fill="none" stroke="${c}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`).join('')}</svg></div>`; };
+  const order = ['raised', 'picked-up', 'pr-merged', 'pr-closed', 'filled', 'resolved', 'reopened', 'dropped', 'revised', 'evidence', 'note'];
+  $('#history').innerHTML = `<h2 id="what-changed">What changed</h2>
+    <p class="sub">Since the analysis of <select id="histSel">${marks.map(d => `<option value="${d}" ${d === histSince ? 'selected' : ''}>${fmtDay(Date.parse(d) / 1000)}</option>`).join('')}</select>: ${evs.length} events on the items below, from a ledger kept across refreshes. Each card carries its own line of history; the counts on the right are recomputed for every day.</p>
+    <div class="panel"><div>${order.map(group).join('') || '<p class="sub">Nothing recorded since then.</p>'}</div>
+    <div>${chart('Sessions', [[S.sessions, 'var(--ink-2)']])}${chart('Agent hours', [[S.hours, 'var(--ink-2)']])}${chart('Upstream PRs', [[S.upstream_opened, 'var(--ink-2)', 'opened'], [S.upstream_merged, 'var(--good)', 'merged']])}${chart('Fork PRs open', [[S.fork_open, 'var(--ink-2)']])}${chart('Items open', [[open, 'var(--ink-2)']])}
+    <p class="sub" style="margin:0">${fmtDay(Date.parse(S.days[0]) / 1000)} to ${fmtDay(Date.parse(S.days[S.days.length - 1]) / 1000)}; the dashed line is the chosen analysis.</p></div></div>`;
+  $('#histSel').onchange = e => { histSince = e.target.value; whatChanged(); };
 }
 function since() {
   const sa = D.since_analysis; if (!sa || !sa.analysed || !sa.sessions.length) { $('#since').innerHTML = ''; return; }
@@ -508,18 +594,22 @@ function sections() {
   const q = query.toLowerCase();
   $('#sections').innerHTML = SECTIONS.map(([key, label, sub]) => {
     const items = D.sections[key] || []; if (!items.length) return '';
-    return `<h2 id="${key}">${label}</h2><p class="sub">${sub}</p><div class="cards">` + items.map(it => {
+    const card = it => {
       const txt = JSON.stringify(it).toLowerCase();
       const next = it.consider || it.next_step || it.missing || it.action || it.fix;
       const tags = [];
-      if (it.added) tags.push(`<span class="tag ok">added ${esc(it.added)}</span>`);
+      if (STATE[it.state]) tags.push(`<span class="tag ${STATE[it.state][1]}">${STATE[it.state][0]}</span>`);
       for (const k of ['kind', 'type', 'severity', 'impact', 'effort', 'cost', 'count', 'by']) if (it[k] != null && it[k] !== '') tags.push(`<span class="tag ${/high|large/.test(String(it[k])) && k !== 'effort' ? 'hi' : ''}">${k === 'kind' || k === 'type' ? '' : k + ': '}${esc(it[k])}</span>`);
       (Array.isArray(it.threads) ? it.threads : it.thread ? [it.thread] : []).forEach(t => { if (threadById[t]) tags.push(`<span class="tag thread" onclick="openThread('${esc(t)}')">⤷ ${esc(threadById[t].title.slice(0, 40))}</span>`); });
-      return `<div class="card ${it.followups ? 'picked ' : ''}${q && !txt.includes(q) ? 'hide' : ''}"><h5>${hl(it.title)}</h5><div class="tags">${tags.join('')}</div>` + (it.instead ? `<p><b>Rather than:</b> ${hl(it.instead)}</p>` : '') + `<p>${hl(it.body || '')}</p>` +
+      return `<div class="card ${it.followups ? 'picked ' : ''}${SETTLED.has(it.state) ? 'settled ' : ''}${q && !txt.includes(q) ? 'hide' : ''}"${it.id ? ` id="item-${esc(it.id)}"` : ''}><h5>${hl(it.title)}</h5><div class="tags">${tags.join('')}</div>${histLine(it)}` + (it.instead ? `<p><b>Rather than:</b> ${hl(it.instead)}</p>` : '') + `<p>${hl(it.body || '')}</p>` +
         (it.exists ? `<p><b>Exists:</b> ${hl(it.exists)}</p>` : '') + (it.why ? `<p><b>Why it matters:</b> ${hl(it.why)}</p>` : '') +
         (next ? `<div class="next"><b>${key === 'last_mile' ? 'Missing' : key === 'friction' ? 'Fix' : it.consider ? (it.kind === 'keep' ? 'Keep prompting' : 'Consider') : 'Next'}:</b> ${hl(next)}</div>` : '') +
-        followups(it) + `<div class="ev">${evidence(it.evidence)}</div></div>`;
-    }).join('') + `</div>`;
+        weekly(it) + followups(it) + `<div class="ev">${evidence(it.evidence)}</div></div>`;
+    };
+    const gone = ((D.history || {}).dropped || {})[key] || [], n = st => items.filter(i => i.state === st).length;
+    const tally = [['picked-up', 'picked up'], ['landed', 'landed'], ['resolved', 'resolved']].filter(([st]) => n(st)).map(([st, l]) => `${n(st)} ${l}`).join(', ');
+    return `<h2 id="${key}">${label}</h2><p class="sub">${sub}${tally ? ` <span style="white-space:nowrap">Of ${items.length}: ${tally}.</span>` : ''}</p><div class="cards">` + items.map(card).join('') + `</div>` +
+      (gone.length ? `<details class="arch"><summary>${gone.length} dropped from this section since it was first written</summary><div class="cards">${gone.map(card).join('')}</div></details>` : '');
   }).join('');
 }
 
@@ -612,7 +702,7 @@ function infra() {
     const p = el('path', { class: 'edge', d, 'data-a': e.from, 'data-b': e.to }, gE);
     if (e.label) p.dataset.tip = `${esc(pos[e.from].n.name)} → ${esc(pos[e.to].n.name)}: ${esc(e.label)}`;
   });
-  $('#gaps').innerHTML = (I.gaps || []).map(g => `<div class="card"><h5>${esc(g.title)}</h5><div class="tags"><span class="tag ${g.fill === 'done' ? 'ok' : 'hi'}">${g.fill === 'done' ? 'filled' : 'open'}</span>${g.effort ? `<span class="tag">effort: ${esc(g.effort)}</span>` : ''}</div><p>${esc(g.body || '')}</p>${g.what ? `<div class="next"><b>${g.fill === 'done' ? 'Done' : 'Proposed'}:</b> ${esc(g.what)}</div>` : ''}${followups(g)}<div class="ev">${evidence(g.evidence)}</div></div>`).join('');
+  $('#gaps').innerHTML = (I.gaps || []).map(g => `<div class="card" id="item-${esc(g.id)}"><h5>${esc(g.title)}</h5>${histLine(g)}<div class="tags"><span class="tag ${g.fill === 'done' ? 'ok' : 'hi'}">${g.fill === 'done' ? 'filled' : 'open'}</span>${g.effort ? `<span class="tag">effort: ${esc(g.effort)}</span>` : ''}</div><p>${esc(g.body || '')}</p>${g.what ? `<div class="next"><b>${g.fill === 'done' ? 'Done' : 'Proposed'}:</b> ${esc(g.what)}</div>` : ''}${followups(g)}<div class="ev">${evidence(g.evidence)}</div></div>`).join('');
 }
 boot();
 </script>

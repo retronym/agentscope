@@ -12,6 +12,7 @@ Inputs, all under ~/.cache/agentscope/insights/ (none of it is committed: it quo
   synthesis/perf_process.json       how the compiler perf work was done, written from a second read of those sessions: see perf_process
   synthesis/last_week.json          the written standup summary of the last seven days: see last_week
   synthesis/bug_hunt.json           a coordinated review written up as a panel of its own: see bug_hunt
+  history/                          the ledger of events per item and earlier editions: insights/history.py, HISTORY.md
 """
 import collections
 import glob
@@ -23,6 +24,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import agentscope as A  # noqa: E402
+from insights import history as H  # noqa: E402
 
 OUT = os.path.join(A.CACHE, "insights")
 
@@ -93,11 +95,12 @@ def followups(index, sections, infra):
     return dict(analysed=analysed, sessions=[i["sid"] for i in index if i["last"] > analysed], items=summary)
 
 
-def last_week(sessions, threads, prs, place):
+def last_week(sessions, threads, prs, place, end=None, written=None):
     """The seven days up to the last day anything ran, for a standup: where the time went and which PRs moved, both derived, and the
     written summary from synthesis/last_week.json, {to: "YYYY-MM-DD", headline, groups: [{title, items: [{title, text, prs, threads}]}]}.
-    The written part is of its own week: the page says so when the data has moved past it."""
-    end = max((d for s in sessions for d in s["days"]), default=time.strftime("%Y-%m-%d"))
+    The written part is of its own week: the page says so when the data has moved past it. With `end` and `written`, the same
+    for an earlier edition: the week up to that day."""
+    end = end or max((d for s in sessions for d in s["days"]), default=time.strftime("%Y-%m-%d"))
     t1 = time.mktime(time.strptime(end, "%Y-%m-%d")) + 86400
     t0 = t1 - 7 * 86400
     days = {time.strftime("%Y-%m-%d", time.localtime(t0 + i * 86400 + 43200)) for i in range(7)}
@@ -112,7 +115,7 @@ def last_week(sessions, threads, prs, place):
     hit = lambda k: sorted((p["key"] for p in mine if p.get(k) and t0 <= p[k] < t1), key=lambda key: prs[key][k])
     upstream = lambda keys: [k for k in keys if not k.startswith("retronym/")]
     merged, opened = hit("merged"), hit("created")
-    written = load("synthesis/last_week.json", {})
+    written = load("synthesis/last_week.json", {}) if written is None else written
     for g in written.get("groups", []):
         for it in g.get("items", []):
             it["threads"] = [place(t) for t in it.get("threads", []) if place(t) in threads]
@@ -187,7 +190,36 @@ def bug_hunt(sessions, threads, prs, place):
     return bh
 
 
+def series(sessions, prs, since):
+    """Counts at the end of each day since `since`: nothing is stored for these, sessions carry their days and PRs their times."""
+    t0 = time.mktime(time.strptime(since, "%Y-%m-%d"))
+    days = [H.day(t0 + i * 86400 + 43200) for i in range(int((time.time() - t0) // 86400) + 1)]
+    idx = {d: n for n, d in enumerate(days)}
+    per = lambda: [0] * len(days)
+    started, minutes, opened, merged, fork = per(), per(), per(), per(), per()
+    for s in sessions:
+        if H.day(s["first"]) in idx:
+            started[idx[H.day(s["first"])]] += 1
+        for d, m in s["days"].items():
+            if d in idx:
+                minutes[idx[d]] += m
+    mine = [p for p in prs.values() if p["kind"] == "pr" and p["role"] == "author"]
+    for p in mine:
+        up = not p["repo"].startswith("retronym/")
+        if up and H.day(p["created"]) in idx:
+            opened[idx[H.day(p["created"])]] += 1
+        if up and p.get("merged") and H.day(p["merged"]) in idx:
+            merged[idx[H.day(p["merged"])]] += 1
+    for n, d in enumerate(days):
+        end = t0 + (n + 1) * 86400
+        fork[n] = sum(1 for p in mine if p["repo"].startswith("retronym/") and p["created"] < end and not ((p.get("merged") or p.get("closed") or end) < end))
+    cum = lambda xs: [sum(xs[:n + 1]) for n in range(len(xs))]
+    return dict(days=days, sessions=cum(started), hours=[round(m / 60) for m in cum(minutes)], upstream_opened=cum(opened), upstream_merged=cum(merged),
+                fork_open=fork, items=H.open_by_day(days))
+
+
 def main():
+    H.assign_ids()
     index = load("index.json", [])
     gh = load("github.json", dict(items=[], repos=[]))
     cards = {}
@@ -285,10 +317,26 @@ def main():
         if done:
             g.update(fill="done", what=done)
     since_analysis = followups(index, sections, infra)
+    # history: what the ledger knows of each item, earlier editions of the written pieces, and counts over time
+    now = time.time()
+    first_of = {i["sid"]: i["first"] for i in index}
+    hist = H.record(sections, infra.get("gaps", []), first_of, prs, now)
+    for it in [it for items in sections.values() for it in items] + infra.get("gaps", []):
+        seen = [first_of[s] for e in it.get("evidence") or [] if isinstance(e, dict) and e.get("sid") for s in first_of if s.startswith(e["sid"][:8])]
+        it["first_seen"] = min(seen) if seen else None
+    H.prompt_weeks(sections.get("prompting", []), index)
     week = last_week(sessions, threads, prs, place)
+    if week["written"].get("to"):
+        H.edition("last_week", load("synthesis/last_week.json", {}), week["written"]["to"])
+    week["editions"] = [last_week(sessions, threads, prs, place, end=d, written=w) for d, w in H.editions("last_week")]
+    raw_hunt = load("synthesis/bug_hunt.json", {})
+    if raw_hunt.get("as_of"):
+        H.edition("bug_hunt", raw_hunt, raw_hunt["as_of"][:10])
+    history = dict(log=hist["log"], dropped=hist["dropped"], series=series(sessions, prs, gh.get("since", "2026-10-01")),
+                   editions=dict(bug_hunt=[dict(day=d, title=b.get("title"), lead=b.get("lead"), tiles=b.get("tiles"), waves=b.get("waves")) for d, b in H.editions("bug_hunt")]))
     perf = perf_process(sessions, threads, prs, place)
     hunt = bug_hunt(sessions, threads, prs, place)
-    out = dict(generated=time.time(), last_week=week, bug_hunt=hunt, perf_process=perf, since_analysis=since_analysis, since=gh.get("since", "2026-10-01"), stats=stats, themes=syn["themes"], threads=out_threads,
+    out = dict(generated=now, history=history, last_week=week, bug_hunt=hunt, perf_process=perf, since_analysis=since_analysis, since=gh.get("since", "2026-10-01"), stats=stats, themes=syn["themes"], threads=out_threads,
                sessions=sessions, prs=sorted(prs.values(), key=lambda p: p["created"]), repos=gh["repos"],
                narrative=syn.get("narrative", ""), sections=sections, infra=infra,
                hygiene=load("hygiene.json", {}), upstream=[r for r in load("upstream.json", {}).get("rows", []) if r["state"] == "OPEN"])
@@ -303,6 +351,7 @@ def main():
                      sessions=[dict(sid=s["sid"], title=s["title"], local=s["local"], archived=s["archived"]) for s in sessions if s["sid"] in cited])
         doc = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "insights-perf.html")).read()
         open(os.path.join(OUT, "perf-standalone.html"), "w").write(doc.replace("<script>\nconst $", "<script>window.INSIGHTS = " + json.dumps(small).replace("</", "<\\/") + ";</script>\n<script>\nconst $", 1))
+    H.commit(f"build {H.day(now)}: {stats['sessions']} sessions, {len(hist['log'])} events")
     print(f"{stats['sessions']} sessions ({stats['carded']} carded), {len(out_threads)} threads, {len(prs)} PRs/issues -> {OUT}/insights.json "
           f"({os.path.getsize(os.path.join(OUT, 'insights.json')) // 1000} KB)")
 
