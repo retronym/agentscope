@@ -26,7 +26,20 @@ def main():
          f"{s['sessions']} sessions, {s['active_hours']} h of agent-active time, {s['prompts']:,} prompts, about ${s['cost']:,} API-equivalent. "
          f"{s['threads']} threads of work; {s['prs_opened']} PRs opened, {s['prs_merged']} merged, {s['prs_open']} still open. "
          f"{s['interrupts']} interrupts, {s['corrections']} corrections, {s['denials']} permission denials, {s['compactions']} context compactions.", "",
-         d.get("narrative", ""), "", "## Themes and threads", ""]
+         d.get("narrative", ""), ""]
+    B = d.get("bug_hunt") or {}
+    if B.get("title"):
+        st = B["stats"]
+        o += [f"## {B['title']}", "", f"{st['subagents']} subagents, {st['active_min'] // 60} h of agent time; {st['prs']} PRs on the fork ({st['open']} open), "
+              f"{len(st['upstream'])} upstream. Text as of {B.get('as_of', '')}.", "", B.get("lead", ""), ""]
+        o += [f"- **{t['n']} {t['label']}.** {t.get('note', '')}" for t in B.get("tiles", [])] + ["", "**How it ran**", ""]
+        o += [f"{i}. **{h['title']}.** {h['text']}" for i, h in enumerate(B.get("how", []), 1)] + ["", "**Findings by kind**", ""]
+        o += [f"- {l}: {n}" for l, n in B.get("kinds", [])] + ["", "**A few of the findings**", ""]
+        o += [f"- {e['text']}{' (' + ', '.join(e['prs']) + ')' if e.get('prs') else ''}" for e in B.get("examples", [])] + [""]
+        for g in B.get("meta", []):
+            o += [f"**{g['title']}**", ""] + [f"- {i}" for i in g["items"]] + [""]
+        o += [f"- [{l['label']}]({l['url']})" for l in B.get("links", [])] + [""]
+    o += ["## Themes and threads", ""]
     for th in d["themes"]:
         ts = [t for t in d["threads"] if t["theme"] == th["id"]]
         o += [f"### {th['title']}", "", f"{th['summary']} ({len(ts)} threads, {sum(t['active_min'] for t in ts) // 60} h, ${sum(t['cost'] for t in ts):,})", ""]

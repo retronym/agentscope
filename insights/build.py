@@ -11,6 +11,7 @@ Inputs, all under ~/.cache/agentscope/insights/ (none of it is committed: it quo
   synthesis/infra.json              {nodes, edges, gaps}
   synthesis/perf_process.json       how the compiler perf work was done, written from a second read of those sessions: see perf_process
   synthesis/last_week.json          the written standup summary of the last seven days: see last_week
+  synthesis/bug_hunt.json           a coordinated review written up as a panel of its own: see bug_hunt
 """
 import collections
 import glob
@@ -153,6 +154,25 @@ def perf_process(sessions, threads, prs, place):
     return pp
 
 
+def bug_hunt(sessions, threads, prs, place):
+    """A coordinated review written up on its own, from synthesis/bug_hunt.json: {as_of, title, lead, sid, thread, links, tiles, kinds: [[label, n]],
+    examples: [{text, prs}], how: [{title, text}], meta: [{title, items}], upstream: [pr keys]}. The session, its hours and the state of the
+    PRs it opened (the fork's review/ branches) are read from the data, so they stay current after the text is written."""
+    bh = load("synthesis/bug_hunt.json", {})
+    if not bh:
+        return bh
+    s = next((s for s in sessions if s["sid"].startswith(str(bh.get("sid"))[:8])), None)
+    bh["sid"] = s and s["sid"]
+    bh["thread"] = place(bh.get("thread")) if place(bh.get("thread")) in threads else (s and s["thread"])
+    mine = [p for p in prs.values() if p["kind"] == "pr" and (p.get("head") or "").startswith(bh.get("head_prefix", "review/")) and p["repo"] == bh.get("repo", "retronym/scala") and (not s or p["created"] >= s["first"])]
+    up = [k for k in bh.get("upstream", []) if k in prs]
+    bh["stats"] = dict(active_min=s["active_min"] if s else 0, subagents=s["subagents"] if s else 0, first=s and s["first"], last=s and s["last"],
+                       prs=len(mine), open=sum(1 for p in mine if p["state"] == "OPEN"), merged=sum(1 for p in mine if p["state"] == "MERGED"),
+                       adds=sum(p.get("adds") or 0 for p in mine), dels=sum(p.get("dels") or 0 for p in mine),
+                       upstream=up, upstream_merged=[k for k in up if prs[k]["state"] == "MERGED"])
+    return bh
+
+
 def main():
     index = load("index.json", [])
     gh = load("github.json", dict(items=[], repos=[]))
@@ -252,7 +272,8 @@ def main():
     since_analysis = followups(index, sections, infra)
     week = last_week(sessions, threads, prs, place)
     perf = perf_process(sessions, threads, prs, place)
-    out = dict(generated=time.time(), last_week=week, perf_process=perf, since_analysis=since_analysis, since=gh.get("since", "2026-10-01"), stats=stats, themes=syn["themes"], threads=out_threads,
+    hunt = bug_hunt(sessions, threads, prs, place)
+    out = dict(generated=time.time(), last_week=week, bug_hunt=hunt, perf_process=perf, since_analysis=since_analysis, since=gh.get("since", "2026-10-01"), stats=stats, themes=syn["themes"], threads=out_threads,
                sessions=sessions, prs=sorted(prs.values(), key=lambda p: p["created"]), repos=gh["repos"],
                narrative=syn.get("narrative", ""), sections=sections, infra=infra,
                hygiene=load("hygiene.json", {}), upstream=[r for r in load("upstream.json", {}).get("rows", []) if r["state"] == "OPEN"])
