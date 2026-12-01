@@ -457,7 +457,7 @@ function week() {
   const stale = wr.to && Date.parse(wr.to + 'T23:59:59') / 1000 < w.end - DAY;
   const pr = k => prByKey[k] ? `<a href="${esc(prByKey[k].url)}" target="_blank" title="${esc(prByKey[k].title)}">${esc(k)}</a>` : esc(k);
   const groups = (wr.groups || []).map(g => `<h4>${esc(g.title)}</h4><ul>` + g.items.map(it =>
-    `<li><b>${hl(it.title)}.</b> ${hl(it.text)} <span class="refs">${(it.prs || []).map(pr).join('')}</span>` +
+    `<li><b>${hl(it.title)}.</b> ${hl(it.text)} <span class="refs">${(it.prs || []).map(pr).join(' ')}</span>` +
     (it.threads || []).filter(t => threadById[t]).map(t => `<span class="tag thread" onclick="openThread('${esc(t)}')">⤷ ${esc(threadById[t].title.slice(0, 36))}</span>`).join(' ') + `</li>`).join('') + `</ul>`).join('');
   const merged = `<h4>Merged upstream (${w.merged_upstream.length})</h4>` + w.merged_upstream.map(k => `<a class="prl" href="${esc(prByKey[k].url)}" target="_blank"><span class="k">${esc(k)}</span> ${hl(prByKey[k].title)}</a>`).join('');
   $('#week').innerHTML = `<div class="head"><h2 id="last-week">During the last week</h2><button id="weekCopy" title="The summary as Markdown, to paste into a standup thread">Copy as Markdown</button></div>
@@ -481,7 +481,7 @@ function hunt() {
     <div class="panel"><p class="lead">${md(B.lead || '')}</p>
     <div class="figs">${(B.tiles || []).map(t => `<div class="fig"><b>${esc(t.n)}</b><span>${esc(t.label)}</span><small>${md(t.note || '')}</small></div>`).join('')}</div>
     <div>${(B.waves || []).length ? `<h4>Waves</h4><table class="waves">${B.waves.map(w => `<tr><td><b>${esc(w.name)}</b><br><span>${esc(w.when)}</span></td><td class="n">${esc(w.findings)}<br><span>findings</span></td><td>${md(w.focus)}${w.note ? ` <span>${md(w.note)}</span>` : ''}</td></tr>`).join('')}</table>` : ''}<h4>How it ran</h4><ol>${(B.how || []).map(h => `<li><b>${hl(h.title)}.</b> ${md(h.text)}</li>`).join('')}</ol>
-      <h4>A few of the findings</h4><ul>${(B.examples || []).map(e => `<li>${md(e.text)} <span class="refs">${(e.prs || []).map(pr).join('')}</span></li>`).join('')}</ul></div>
+      <h4>A few of the findings</h4><ul>${(B.examples || []).map(e => `<li>${md(e.text)} <span class="refs">${(e.prs || []).map(pr).join(' ')}</span></li>`).join('')}</ul></div>
     <div><h4>Findings by kind</h4>${(B.kinds || []).map(([l, n]) => `<div class="bar"><span>${esc(l)}</span><span class="h">${n}</span><i style="width:${Math.max(2, 100 * n / max)}%"></i></div>`).join('')}
       <h4>Where to look</h4>${(B.links || []).map(l => `<a class="prl" href="${esc(l.url)}" target="_blank">${esc(l.label)} ↗</a>`).join('')}${(st.upstream || []).length ? `<details${st.upstream.length <= 6 ? ' open' : ''}><summary style="cursor:pointer;margin-top:8px">${st.upstream.length} upstream pull requests</summary>${st.upstream.map(k => `<a class="prl" href="${esc(prByKey[k].url)}" target="_blank"><span class="k">${esc(k)} ${prByKey[k].state === 'MERGED' ? '✓' : ''}</span> ${hl(prByKey[k].title)}</a>`).join('')}</details>` : ''}
       <p class="sub" style="margin:10px 0 0">Text as of ${esc(B.as_of || '')}; PR counts are current.</p></div>
