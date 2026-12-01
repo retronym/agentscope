@@ -156,20 +156,34 @@ def perf_process(sessions, threads, prs, place):
 
 def bug_hunt(sessions, threads, prs, place):
     """A coordinated review written up on its own, from synthesis/bug_hunt.json: {as_of, title, lead, sid, thread, links, tiles, kinds: [[label, n]],
-    examples: [{text, prs}], how: [{title, text}], meta: [{title, items}], upstream: [pr keys]}. The session, its hours and the state of the
+    examples: [{text, prs}], how: [{title, text}], waves: [{name, when, focus, findings, fixed, note}], meta: [{title, items}], upstream: [pr keys],
+    sids: [the coordinating sessions], threads: [thread ids whose sessions count towards its hours]}. The session, its hours and the state of the
     PRs it opened (the fork's review/ branches) are read from the data, so they stay current after the text is written."""
     bh = load("synthesis/bug_hunt.json", {})
     if not bh:
         return bh
-    s = next((s for s in sessions if s["sid"].startswith(str(bh.get("sid"))[:8])), None)
-    bh["sid"] = s and s["sid"]
+    mine_s = [s for s in sessions if any(s["sid"].startswith(str(x)[:8]) for x in [bh.get("sid")] + bh.get("sids", []))]
+    s = next((x for x in mine_s if x["sid"].startswith(str(bh.get("sid"))[:8])), None)
+    bh["sid"], bh["sids"] = s and s["sid"], [x["sid"] for x in sorted(mine_s, key=lambda x: x["first"])]
+    ths = {place(t) for t in bh.get("threads", [])}
+    allied = [x for x in sessions if x["thread"] in ths or x in mine_s]
     bh["thread"] = place(bh.get("thread")) if place(bh.get("thread")) in threads else (s and s["thread"])
-    mine = [p for p in prs.values() if p["kind"] == "pr" and (p.get("head") or "").startswith(bh.get("head_prefix", "review/")) and p["repo"] == bh.get("repo", "retronym/scala") and (not s or p["created"] >= s["first"])]
-    up = [k for k in bh.get("upstream", []) if k in prs]
-    bh["stats"] = dict(active_min=s["active_min"] if s else 0, subagents=s["subagents"] if s else 0, first=s and s["first"], last=s and s["last"],
+    mine = [p for p in prs.values() if p["kind"] == "pr" and (p.get("head") or "").startswith(bh.get("head_prefix", "review/")) and p["repo"] == bh.get("repo", "retronym/scala") and p["created"] >= min((x["first"] for x in mine_s), default=0)]
+    t0 = min((x["first"] for x in mine_s), default=0)
+    promoted = [p["key"] for p in prs.values() if p["kind"] == "pr" and p["role"] == "author" and not p["repo"].startswith("retronym/")
+                and (p.get("head") or "").startswith(bh.get("head_prefix", "review/")) and p["created"] >= t0]
+    up = sorted({k for k in bh.get("upstream", []) if k in prs} | set(promoted), key=lambda k: prs[k]["created"])
+    bh["stats"] = dict(active_min=sum(x["active_min"] for x in allied), subagents=sum(x["subagents"] for x in allied), sessions=len(allied),
+                       first=min((x["first"] for x in allied), default=None), last=max((x["last"] for x in allied), default=None),
                        prs=len(mine), open=sum(1 for p in mine if p["state"] == "OPEN"), merged=sum(1 for p in mine if p["state"] == "MERGED"),
+                       upstream_open=[k for k in up if prs[k]["state"] == "OPEN"],
                        adds=sum(p.get("adds") or 0 for p in mine), dels=sum(p.get("dels") or 0 for p in mine),
                        upstream=up, upstream_merged=[k for k in up if prs[k]["state"] == "MERGED"])
+    fill = {"__PRS__": str(len(mine)), "__UP__": str(len(up)),
+            "__UPNOTE__": f"{len(bh['stats']['upstream_merged'])} merged, {len(bh['stats']['upstream_open'])} open; each polished in a session of its own before it went"}
+    for t in bh.get("tiles", []):  # tiles may name a derived figure
+        for k in ("n", "note"):
+            t[k] = fill.get(t.get(k), t.get(k))
     return bh
 
 
@@ -259,6 +273,7 @@ def main():
     sections = load("synthesis/sections.json", {})
     for part in ("patterns_friction", "research_ideas", "lost_ideas", "last_mile", "loose_ends"):
         sections.update(load(f"synthesis/{part}.json", {}))
+    sections["prompting"] = load("synthesis/prompting.json", [])  # [{title, instead, consider, body, count, kind, threads, evidence}]
     place = lambda s: slug_to_thread.get(s, s)
     for items in sections.values():
         for it in items:

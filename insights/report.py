@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import agentscope as A  # noqa: E402
 
 OUT = os.path.join(A.CACHE, "insights")
-SECTIONS = [("patterns", "Patterns"), ("friction", "Friction points"), ("research_ideas", "Research ideas"), ("lost_ideas", "Lost ideas"),
+SECTIONS = [("patterns", "Patterns"), ("prompting", "Prompting suggestions"), ("friction", "Friction points"), ("research_ideas", "Research ideas"), ("lost_ideas", "Lost ideas"),
             ("last_mile", "Last mile needed"), ("loose_ends", "Loose ends")]
 
 
@@ -33,7 +33,10 @@ def main():
         o += [f"## {B['title']}", "", f"{st['subagents']} subagents, {st['active_min'] // 60} h of agent time; {st['prs']} PRs on the fork ({st['open']} open), "
               f"{len(st['upstream'])} upstream. Text as of {B.get('as_of', '')}.", "", B.get("lead", ""), ""]
         o += [f"- **{t['n']} {t['label']}.** {t.get('note', '')}" for t in B.get("tiles", [])] + ["", "**How it ran**", ""]
-        o += [f"{i}. **{h['title']}.** {h['text']}" for i, h in enumerate(B.get("how", []), 1)] + ["", "**Findings by kind**", ""]
+        o += [f"{i}. **{h['title']}.** {h['text']}" for i, h in enumerate(B.get("how", []), 1)] + [""]
+        if B.get("waves"):
+            o += ["**Waves**", ""] + [f"- **{w['name']}** ({w['when']}, {w['findings']} findings). {w['focus']} {w.get('note', '')}".rstrip() for w in B["waves"]] + [""]
+        o += ["**Findings by kind**", ""]
         o += [f"- {l}: {n}" for l, n in B.get("kinds", [])] + ["", "**A few of the findings**", ""]
         o += [f"- {e['text']}{' (' + ', '.join(e['prs']) + ')' if e.get('prs') else ''}" for e in B.get("examples", [])] + [""]
         for g in B.get("meta", []):
@@ -57,7 +60,7 @@ def main():
             tags = ", ".join(f"{k}: {it[k]}" for k in ("kind", "type", "count", "impact", "effort", "blocked_on", "by") if it.get(k))
             o.append(f"### {i}. {it['title']}")
             o.append(f"*{tags}*" if tags else "")
-            for k, lab in (("body", ""), ("exists", "**Exists:** "), ("why", "**Why:** "), ("missing", "**Missing:** "), ("fix", "**Fix:** "),
+            for k, lab in (("instead", "**Rather than:** "), ("consider", "**Consider:** "), ("body", ""), ("exists", "**Exists:** "), ("why", "**Why:** "), ("missing", "**Missing:** "), ("fix", "**Fix:** "),
                            ("next_step", "**Next:** "), ("action", "**Action:** ")):
                 if it.get(k):
                     o += ["", lab + it[k]]

@@ -156,6 +156,12 @@ q, .q { font-family: var(--font-prose); font-style: italic; color: var(--ink-2);
 #hunt .bar i { grid-column: 1 / -1; height: 4px; border-radius: 2px; display: block; background: var(--ink-2); opacity: .55; }
 #hunt .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 32px; border-top: 1px solid var(--border); padding-top: 12px; }
 #hunt .meta li { font-size: 12.5px; margin: 4px 0; }
+#hunt .waves { border-collapse: collapse; margin: 0 0 6px; max-width: 860px; }
+#hunt .waves td { padding: 6px 14px 6px 0; vertical-align: top; border-top: 1px solid var(--border); color: var(--ink-2); }
+#hunt .waves tr:first-child td { border-top: 0; }
+#hunt .waves td:first-child { white-space: nowrap; }
+#hunt .waves .n { font-size: 18px; font-weight: 600; color: var(--ink); text-align: right; line-height: 1.1; }
+#hunt .waves span { color: var(--muted); font-size: 11.5px; font-weight: 400; }
 @media (max-width: 860px) { #hunt .panel { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 900px) { #week .panel { grid-template-columns: minmax(0, 1fr); } }
 mark { background: color-mix(in srgb, var(--warning) 35%, transparent); color: inherit; border-radius: 2px; }
@@ -224,6 +230,7 @@ const STATUS = {
 };
 const SECTIONS = [
   ['patterns', 'Patterns', 'How the work actually went: habits that paid off and ones that cost.'],
+  ['prompting', 'Prompting suggestions', 'Rather than prompting directly for X, consider prompting for Z: reframings drawn from your own prompts and what happened next.'],
   ['friction', 'Friction points', 'Where time and attention leaked, with what it cost and what would remove it.'],
   ['research_ideas', 'Research ideas', 'Questions worth a paper, a talk or a serious prototype.'],
   ['lost_ideas', 'Lost ideas', 'Raised once, by you or an agent, then swept away by the next prompt.'],
@@ -469,14 +476,14 @@ function hunt() {
   const max = Math.max(1, ...(B.kinds || []).map(k => k[1]));
   const when = st.first ? `${fmtDay(st.first)} – ${fmtDay(st.last)} · ` : '';
   $('#hunt').innerHTML = `<h2 id="bug-hunt">${esc(B.title)}</h2>
-    <p class="sub">${when}one coordinating session${s ? claudeLink(s) : ''}, ${st.subagents} subagents, ${hrs(st.active_min)} of agent time · ${st.prs} PRs on the fork (${st.open} open, +${(st.adds || 0).toLocaleString()} −${(st.dels || 0).toLocaleString()} lines) · ${(st.upstream || []).length} upstream, ${(st.upstream_merged || []).length} merged` +
+    <p class="sub">${when}${st.sessions > 1 ? st.sessions + ' sessions' : 'one coordinating session'}${s ? claudeLink(s) : ''}, ${st.subagents} subagents, ${hrs(st.active_min)} of agent time · ${st.prs} PRs on the fork (${st.open} open) · ${(st.upstream || []).length} upstream: ${(st.upstream_merged || []).length} merged, ${(st.upstream_open || []).length} open` +
     (B.thread && threadById[B.thread] ? ` · <span class="tag thread" onclick="openThread('${esc(B.thread)}')">⤷ thread</span>` : '') + `</p>
     <div class="panel"><p class="lead">${md(B.lead || '')}</p>
     <div class="figs">${(B.tiles || []).map(t => `<div class="fig"><b>${esc(t.n)}</b><span>${esc(t.label)}</span><small>${md(t.note || '')}</small></div>`).join('')}</div>
-    <div><h4>How it ran</h4><ol>${(B.how || []).map(h => `<li><b>${hl(h.title)}.</b> ${md(h.text)}</li>`).join('')}</ol>
+    <div>${(B.waves || []).length ? `<h4>Waves</h4><table class="waves">${B.waves.map(w => `<tr><td><b>${esc(w.name)}</b><br><span>${esc(w.when)}</span></td><td class="n">${esc(w.findings)}<br><span>findings</span></td><td>${md(w.focus)}${w.note ? ` <span>${md(w.note)}</span>` : ''}</td></tr>`).join('')}</table>` : ''}<h4>How it ran</h4><ol>${(B.how || []).map(h => `<li><b>${hl(h.title)}.</b> ${md(h.text)}</li>`).join('')}</ol>
       <h4>A few of the findings</h4><ul>${(B.examples || []).map(e => `<li>${md(e.text)} <span class="refs">${(e.prs || []).map(pr).join('')}</span></li>`).join('')}</ul></div>
     <div><h4>Findings by kind</h4>${(B.kinds || []).map(([l, n]) => `<div class="bar"><span>${esc(l)}</span><span class="h">${n}</span><i style="width:${Math.max(2, 100 * n / max)}%"></i></div>`).join('')}
-      <h4>Where to look</h4>${(B.links || []).map(l => `<a class="prl" href="${esc(l.url)}" target="_blank">${esc(l.label)} ↗</a>`).join('')}${(st.upstream || []).map(k => `<a class="prl" href="${esc(prByKey[k].url)}" target="_blank"><span class="k">${esc(k)}</span> ${hl(prByKey[k].title)}</a>`).join('')}
+      <h4>Where to look</h4>${(B.links || []).map(l => `<a class="prl" href="${esc(l.url)}" target="_blank">${esc(l.label)} ↗</a>`).join('')}${(st.upstream || []).length ? `<details${st.upstream.length <= 6 ? ' open' : ''}><summary style="cursor:pointer;margin-top:8px">${st.upstream.length} upstream pull requests</summary>${st.upstream.map(k => `<a class="prl" href="${esc(prByKey[k].url)}" target="_blank"><span class="k">${esc(k)} ${prByKey[k].state === 'MERGED' ? '✓' : ''}</span> ${hl(prByKey[k].title)}</a>`).join('')}</details>` : ''}
       <p class="sub" style="margin:10px 0 0">Text as of ${esc(B.as_of || '')}; PR counts are current.</p></div>
     <div class="meta">${(B.meta || []).map(g => `<div><h4>${esc(g.title)}</h4><ul>${g.items.map(i => `<li>${md(i)}</li>`).join('')}</ul></div>`).join('')}</div></div>`;
 }
@@ -503,14 +510,14 @@ function sections() {
     const items = D.sections[key] || []; if (!items.length) return '';
     return `<h2 id="${key}">${label}</h2><p class="sub">${sub}</p><div class="cards">` + items.map(it => {
       const txt = JSON.stringify(it).toLowerCase();
-      const next = it.next_step || it.missing || it.action || it.fix;
+      const next = it.consider || it.next_step || it.missing || it.action || it.fix;
       const tags = [];
       if (it.added) tags.push(`<span class="tag ok">added ${esc(it.added)}</span>`);
       for (const k of ['kind', 'type', 'severity', 'impact', 'effort', 'cost', 'count', 'by']) if (it[k] != null && it[k] !== '') tags.push(`<span class="tag ${/high|large/.test(String(it[k])) && k !== 'effort' ? 'hi' : ''}">${k === 'kind' || k === 'type' ? '' : k + ': '}${esc(it[k])}</span>`);
       (Array.isArray(it.threads) ? it.threads : it.thread ? [it.thread] : []).forEach(t => { if (threadById[t]) tags.push(`<span class="tag thread" onclick="openThread('${esc(t)}')">⤷ ${esc(threadById[t].title.slice(0, 40))}</span>`); });
-      return `<div class="card ${it.followups ? 'picked ' : ''}${q && !txt.includes(q) ? 'hide' : ''}"><h5>${hl(it.title)}</h5><div class="tags">${tags.join('')}</div><p>${hl(it.body || '')}</p>` +
+      return `<div class="card ${it.followups ? 'picked ' : ''}${q && !txt.includes(q) ? 'hide' : ''}"><h5>${hl(it.title)}</h5><div class="tags">${tags.join('')}</div>` + (it.instead ? `<p><b>Rather than:</b> ${hl(it.instead)}</p>` : '') + `<p>${hl(it.body || '')}</p>` +
         (it.exists ? `<p><b>Exists:</b> ${hl(it.exists)}</p>` : '') + (it.why ? `<p><b>Why it matters:</b> ${hl(it.why)}</p>` : '') +
-        (next ? `<div class="next"><b>${key === 'last_mile' ? 'Missing' : key === 'friction' ? 'Fix' : 'Next'}:</b> ${hl(next)}</div>` : '') +
+        (next ? `<div class="next"><b>${key === 'last_mile' ? 'Missing' : key === 'friction' ? 'Fix' : it.consider ? (it.kind === 'keep' ? 'Keep prompting' : 'Consider') : 'Next'}:</b> ${hl(next)}</div>` : '') +
         followups(it) + `<div class="ev">${evidence(it.evidence)}</div></div>`;
     }).join('') + `</div>`;
   }).join('');
