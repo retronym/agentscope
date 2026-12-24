@@ -1202,6 +1202,22 @@ def serve(port):
                     self._send(200, open(os.path.join(HERE, "insights.html")).read(), "text/html; charset=utf-8")
                 elif path == "/insights/perf":  # the perf write-up, a document of its own over the same data
                     self._send(200, open(os.path.join(HERE, "insights-perf.html")).read(), "text/html; charset=utf-8")
+                elif path == "/llms.txt" or (path.startswith("/insights/") and path.endswith(".md")):
+                    # the insights as text for a model to read: insights/brief.py
+                    from insights import brief as B
+                    from urllib.parse import unquote
+                    name, md = path[len("/insights/"):-3], "text/markdown; charset=utf-8"
+                    kind, _, arg = name.partition("/")
+                    if path == "/llms.txt":
+                        self._send(200, B.LLMS, "text/plain; charset=utf-8")
+                    elif name in ("report", "perf"):
+                        f = os.path.join(CACHE, "insights", name.upper() + ".md")
+                        self._send(200 if os.path.exists(f) else 404, open(f).read() if os.path.exists(f) else "", md)
+                    else:
+                        d = B.load()
+                        body = (B.brief(d) if name == "brief" else B.week(d, q.get("to")) if name == "week" else
+                                dict(section=B.section, item=B.item, thread=B.thread).get(kind, lambda *_: None)(d, unquote(arg)))
+                        self._send(200 if body else 404, body or "not found: see /llms.txt\n", md)
                 elif path == "/api/insights":
                     f = os.path.join(CACHE, "insights", "insights.json")
                     self._send(200 if os.path.exists(f) else 404, open(f).read() if os.path.exists(f) else "{}", "application/json")
